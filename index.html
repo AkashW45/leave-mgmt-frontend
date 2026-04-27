@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Leave Management</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: Arial, sans-serif; background: #f5f5f5; }
+    .container { max-width: 900px; margin: 30px auto; padding: 20px; }
+    h1 { color: #333; margin-bottom: 20px; }
+    .card { background: white; border-radius: 8px; padding: 20px; margin-bottom: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+    input, select, textarea { width: 100%; padding: 8px; margin: 6px 0 12px; border: 1px solid #ddd; border-radius: 4px; }
+    button { padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; }
+    .btn-submit { background: #4CAF50; color: white; }
+    .btn-approve { background: #2196F3; color: white; margin-right: 8px; }
+    .btn-reject { background: #f44336; color: white; }
+    .badge { padding: 3px 8px; border-radius: 3px; font-size: 12px; font-weight: bold; }
+    .PENDING { background: #fff3cd; color: #856404; }
+    .APPROVED { background: #d4edda; color: #155724; }
+    .REJECTED { background: #f8d7da; color: #721c24; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 10px; text-align: left; border-bottom: 1px solid #ddd; }
+    th { background: #f8f9fa; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>🏖️ Leave Management System</h1>
+
+  <!-- Submit Leave -->
+  <div class="card">
+    <h2>Submit Leave Request</h2>
+    <br>
+    <label>Employee Name</label>
+    <input type="text" id="emp-name" placeholder="Your name">
+    <label>Leave Type</label>
+    <select id="leave-type">
+      <option value="sick">Sick Leave</option>
+      <option value="casual">Casual Leave</option>
+      <option value="annual">Annual Leave</option>
+    </select>
+    <label>Start Date</label>
+    <input type="date" id="start-date">
+    <label>End Date</label>
+    <input type="date" id="end-date">
+    <label>Reason</label>
+    <textarea id="reason" rows="3" placeholder="Reason for leave"></textarea>
+    <button class="btn-submit" onclick="submitLeave()">Submit Request</button>
+    <p id="submit-msg" style="margin-top:10px;color:green"></p>
+  </div>
+
+  <!-- Dashboard -->
+  <div class="card">
+    <h2>Leave Dashboard</h2>
+    <br>
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th><th>Employee</th><th>Type</th>
+          <th>Start</th><th>End</th><th>Status</th><th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="leaves-table"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const API = "http://localhost:8000/api";
+
+async function loadLeaves() {
+  const res = await fetch(`${API}/leaves`);
+  const data = await res.json();
+  const tbody = document.getElementById("leaves-table");
+  tbody.innerHTML = "";
+  data.leaves.forEach(l => {
+    tbody.innerHTML += `
+      <tr>
+        <td>${l.id}</td>
+        <td>${l.employee}</td>
+        <td>${l.type}</td>
+        <td>${l.start_date}</td>
+        <td>${l.end_date}</td>
+        <td><span class="badge ${l.status}">${l.status}</span></td>
+        <td>
+          ${l.status === "PENDING" ? `
+            <button class="btn-approve" onclick="approve('${l.id}')">Approve</button>
+            <button class="btn-reject" onclick="reject('${l.id}')">Reject</button>
+          ` : "-"}
+        </td>
+      </tr>`;
+  });
+}
+
+async function submitLeave() {
+  const body = {
+    employee_name: document.getElementById("emp-name").value,
+    leave_type: document.getElementById("leave-type").value,
+    start_date: document.getElementById("start-date").value,
+    end_date: document.getElementById("end-date").value,
+    reason: document.getElementById("reason").value
+  };
+  const res = await fetch(`${API}/leaves`, {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(body)
+  });
+  const data = await res.json();
+  document.getElementById("submit-msg").textContent = 
+    `✓ Submitted! Leave ID: ${data.leave_id}`;
+  loadLeaves();
+}
+
+async function approve(id) {
+  await fetch(`${API}/leaves/${id}/approve`, {method: "PUT"});
+  loadLeaves();
+}
+
+async function reject(id) {
+  await fetch(`${API}/leaves/${id}/reject`, {method: "PUT"});
+  loadLeaves();
+}
+
+loadLeaves();
+setInterval(loadLeaves, 5000);
+</script>
+</body>
+</html>
